@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ha">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tetris 3D Mood Game</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+        body {
+            background: linear-gradient(135deg, #0f0f1a, #1e1e2f);
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            min-height: 100vh;
+            color: #fff;
+            overflow: hidden;
+            padding-top: 10px;
+        }
+
+        /* Top Bar Configuration */
+        #header-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 300px;
+            margin-bottom: 5px;
+        }
+        h1 {
+            font-size: 18px;
+            color: #00ffcc;
+            text-shadow: 0 0 10px rgba(0,255,204,0.4);
+        }
+        #exit-btn {
+            background: #ff0055;
+            color: white;
+            border: none;
+            padding: 5px 12px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        #score-board {
+            font-size: 16px;
+            background: rgba(255,255,255,0.08);
+            padding: 4px 15px;
+            border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 8px;
+            color: #ffcc00;
+            font-weight: bold;
+        }
+
+        /* An rage girman akwatinan nan don maballan su fito a waya */
+        #game-board-wrapper {
+            perspective: 500px;
+        }
+        #game-board {
+            display: grid;
+            grid-template-columns: repeat(10, 22px);
+            grid-template-rows: repeat(20, 22px);
+            gap: 1px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 5px;
+            border-radius: 8px;
+            border: 2px solid #333;
+            transform: rotateX(10deg);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+        .cell {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 2px;
+        }
+
+        /* Neon 3D Block designs */
+        .filled {
+            box-shadow: inset -2px -2px 4px rgba(0,0,0,0.4), 
+                        inset 2px 2px 4px rgba(255,255,255,0.4);
+            border: 1px solid rgba(0,0,0,0.2);
+        }
+
+        /* Sabon Tsarin Maballan Motsi (Siffar giciye don dacewa da yatsa) */
+        #controls {
+            display: grid;
+            grid-template-columns: repeat(3, 65px);
+            grid-template-rows: repeat(2, 50px);
+            gap: 10px;
+            margin-top: 15px;
+            width: 100%;
+            max-width: 240px;
+        }
+        .ctrl-btn {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            touch-action: manipulation;
+        }
+        .ctrl-btn:active {
+            background: #00ffcc;
+            color: #000;
+            transform: scale(0.9);
+        }
+        #btn-up { grid-column: 2; background: rgba(0, 255, 204, 0.15); border-color: #00ffcc; }
+        #btn-left { grid-column: 1; grid-row: 2; }
+        #btn-down { grid-column: 2; grid-row: 2; }
+        #btn-right { grid-column: 3; grid-row: 2; }
+    </style>
+</head>
+<body>
+
+    <div id="header-container">
+        <h1>TETRIS GAME</h1>
+        <button id="exit-btn" onclick="exitGame()">EXIT</button>
+    </div>
+
+    <div id="score-board">Makiya: <span id="score">0</span></div>
+
+    <div id="game-board-wrapper">
+        <div id="game-board"></div>
+    </div>
+
+    <div id="controls">
+        <button class="ctrl-btn" id="btn-up" onclick="rotatePiece()">↻</button>
+        <button class="ctrl-btn" id="btn-left" onclick="moveLeft()">←</button>
+        <button class="ctrl-btn" id="btn-down" onclick="moveDown()">↓</button>
+        <button class="ctrl-btn" id="btn-right" onclick="moveRight()">→</button>
+    </div>
+
+    <script>
+        const BOARD_WIDTH = 10;
+        const BOARD_HEIGHT = 20;
+        const boardElement = document.getElementById('game-board');
+        const scoreElement = document.getElementById('score');
+        
+        let score = 0;
+        let board = Array(BOARD_HEIGHT).fill(null).map(() => Array(BOARD_WIDTH).fill(0));
+
+        const SHAPES = [
+            [[1, 1, 1, 1]], 
+            [[1, 1, 1], [0, 1, 0]], 
+            [[1, 1, 1], [1, 0, 0]], 
+            [[1, 1], [1, 1]], 
+            [[1, 1, 0], [0, 1, 1]]  
+        ];
+        const COLORS = ['#00ffcc', '#ffcc00', '#ff0055', '#9900ff', '#ff7700'];
+
+        let currentShape, currentColor, currentX, currentY;
+
+        function initBoard() {
+            boardElement.innerHTML = '';
+            for (let r = 0; r < BOARD_HEIGHT; r++) {
+                for (let c = 0; c < BOARD_WIDTH; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.id = `r-${r}-c-${c}`;
+                    boardElement.appendChild(cell);
+                }
+            }
+        }
+
+        function spawnPiece() {
+            const index = Math.floor(Math.random() * SHAPES.length);
+            currentShape = SHAPES[index];
+            currentColor = COLORS[index];
+            currentX = Math.floor((BOARD_WIDTH - currentShape[0].length) / 2);
+            currentY = 0;
+
+            if (!canMove(currentX, currentY, currentShape)) {
+                alert("Wasan ya ƙare! (Game Over)");
+                board = Array(BOARD_HEIGHT).fill(null).map(() => Array(BOARD_WIDTH).fill(0));
+                score = 0;
+                scoreElement.innerText = score;
+            }
+        }
+
+        function draw() {
+            for (let r = 0; r < BOARD_HEIGHT; r++) {
+                for (let c = 0; c < BOARD_WIDTH; c++) {
+                    const cell = document.getElementById(`r-${r}-c-${c}`);
+                    cell.className = 'cell';
+                    cell.style.backgroundColor = board[r][c] || '';
+                    if (board[r][c]) cell.classList.add('filled');
+                }
+            }
+            for (let r = 0; r < currentShape.length; r++) {
+                for (let c = 0; c < currentShape[r].length; c++) {
+                    if (currentShape[r][c]) {
+                        const cell = document.getElementById(`r-${currentY + r}-c-${currentX + c}`);
+                        if (cell) {
+                            cell.style.backgroundColor = currentColor;
+                            cell.classList.add('filled');
+                        }
+                    }
+                }
+            }
+        }
+
+        function canMove(nextX, nextY, shape) {
+            for (let r = 0; r < shape.length; r++) {
+                for (let c = 0; c < shape[r].length; c++) {
+                    if (shape[r][c]) {
+                        let x = nextX + c;
+                        let y = nextY + r;
+                        if (x < 0 || x >= BOARD_WIDTH || y >= BOARD_HEIGHT) return false;
+                        if (y >= 0 && board[y][x]) return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        function lockPiece() {
+            for (let r = 0; r < currentShape.length; r++) {
+                for (let c = 0; c < currentShape[r].length; c++) {
+                    if (currentShape[r][c]) {
+                        if (currentY + r >= 0) {
+                            board[currentY + r][currentX + c] = currentColor;
+                        }
+                    }
+                }
+            }
+            clearLines();
+            spawnPiece();
+        }
+
+        function clearLines() {
+            for (let r = BOARD_HEIGHT - 1; r >= 0; r--) {
+                if (board[r].every(cell => cell !== 0)) {
+                    board.splice(r, 1);
+                    board.unshift(Array(BOARD_WIDTH).fill(0));
+                    score += 100;
+                    scoreElement.innerText = score;
+                    r++; 
+                }
+            }
+        }
+
+        function moveLeft() { if (canMove(currentX - 1, currentY, currentShape)) { currentX--; draw(); } }
+        function moveRight() { if (canMove(currentX + 1, currentY, currentShape)) { currentX++; draw(); } }
+        function moveDown() {
+            if (canMove(currentX, currentY + 1, currentShape)) {
+                currentY++;
+            } else {
+                lockPiece();
+            }
+            draw();
+        }
+
+        function rotatePiece() {
+            const kicked = [];
+            for (let r = 0; r < currentShape[0].length; r++) {
+                kicked.push([]);
+                for (let c = currentShape.length - 1; c >= 0; c--) {
+                    kicked[r].push(currentShape[c][r]);
+                }
+            }
+            if (canMove(currentX, currentY, kicked)) {
+                currentShape = kicked;
+                draw();
+            }
+        }
+
+        function exitGame() {
+            if (confirm("Kana son fita daga wasan?")) {
+                window.location.href = "about:blank";
+            }
+        }
+
+        setInterval(moveDown, 1000);
+
+        initBoard();
+        spawnPiece();
+        draw();
+    </script>
+</body>
+  </html>
